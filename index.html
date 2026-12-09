@@ -357,6 +357,7 @@ function rSettings(){
   $('#ttl').textContent='設定';
   const padOn=applyGap();
   $('#main').innerHTML=`${padOn?`<h2>画面の上のあき</h2><div class="m">ホーム画面アプリで上の端がぼやけるときに調整します（pt）。</div><input type="number" id="gap" min="0" max="60" step="1" value="${db.gap}"><h2>画面の下の調整</h2><div class="m">下に空きがあるときは＋、はみ出るときは−にします（pt）。</div><input type="number" id="bot" min="-100" max="150" step="1" value="${db.bot}">`:''}
+<h2>表示の診断</h2><div class="m" id="diag" style="user-select:text"></div>
 <h2>進む・戻るの秒数</h2>
 <div class="m">再生画面のボタンと、車・ロック画面・Apple Watchの「次・前」ボタンに使います。</div>
 <div class="bar"><span>戻る</span><input type="number" id="sb" min="1" max="300" value="${db.back}" style="width:80px"><span>進む</span><input type="number" id="sf" min="1" max="300" value="${db.fwd}" style="width:80px"><span>秒</span></div>
@@ -364,11 +365,17 @@ function rSettings(){
 <div class="m">データはこの端末の中だけに保存されます。機種変更や削除に備えて、ときどき書き出して保管してください。</div>
 <div class="bar"><button class="chip" data-act="exp">書き出す（コピー）</button><button class="chip" data-act="imp">この内容で復元</button></div>
 <textarea id="bk" placeholder="書き出した内容がここに出ます。復元するときはここに貼り付けます。"></textarea>`;
+  $('#diag').textContent=diag();
   const clamp=v=>Math.max(1,Math.min(300,Math.round(+v)||10));
   $('#sb').onchange=e=>{db.back=clamp(e.target.value);e.target.value=db.back;save();applySkip()};
   $('#sf').onchange=e=>{db.fwd=clamp(e.target.value);e.target.value=db.fwd;save();applySkip()};
   const g=$('#gap');if(g)g.oninput=()=>{db.gap=Math.max(0,Math.min(60,+g.value||0));save();applyGap()};
   const bt=$('#bot');if(bt)bt.oninput=()=>{db.bot=Math.max(-100,Math.min(150,+bt.value||0));save();applyGap()};
+}
+function diag(){
+  const mk=css=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:0;top:0;width:1px;visibility:hidden;pointer-events:none;'+css;document.body.appendChild(d);const h=d.getBoundingClientRect().height;d.remove();return Math.round(h)};
+  const vv=window.visualViewport;
+  return [`innerH ${innerHeight}`,`outerH ${outerHeight}`,`screenH ${screen.height}`,`vvH ${vv?Math.round(vv.height):'-'}`,`dvh ${mk('height:100dvh')}`,`lvh ${mk('height:100lvh')}`,`svh ${mk('height:100svh')}`,`safeTop ${mk('height:env(safe-area-inset-top)')}`,`safeBottom ${mk('height:env(safe-area-inset-bottom)')}`,`app ${Math.round($('#app').getBoundingClientRect().height)}`,`standalone ${!!navigator.standalone}`].join(' / ');
 }
 function applyGap(){
   const sa=!!navigator.standalone||matchMedia('(display-mode: standalone)').matches;
@@ -376,11 +383,7 @@ function applyGap(){
   root.setProperty('--topgap',(sa?db.gap:0)+'px');
   let h='';
   if(sa){
-    const phone=Math.min(screen.width,screen.height)<700;
-    const land=innerWidth>innerHeight;
-    const sh=land?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height);
-    const base=phone?Math.max(innerHeight,sh):innerHeight;
-    if(phone||db.bot)h=(base+db.bot)+'px';
+    if(db.bot)h=(innerHeight+db.bot)+'px';
   }
   if(h)root.setProperty('--apph',h);else root.removeProperty('--apph');
   return sa;
