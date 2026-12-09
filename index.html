@@ -17,7 +17,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 button,input,textarea{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer}
 [hidden]{display:none!important}
-#app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:calc(env(safe-area-inset-top) + var(--topgap))}
+#app{position:fixed;left:0;right:0;top:0;height:var(--apph,100dvh);display:flex;flex-direction:column;padding-top:calc(env(safe-area-inset-top) + var(--topgap))}
 header{display:flex;align-items:center;gap:4px;padding:6px 12px 2px;min-height:48px}
 header h1{flex:1;font-size:20px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ib{min-width:44px;height:44px;border-radius:12px;font-size:22px;display:inline-flex;align-items:center;justify-content:center}
@@ -55,7 +55,7 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 12px 16
 #tabs button{flex:1;padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--sub)}
 #tabs button b{font-size:20px;font-weight:400;line-height:1.2}
 #tabs button.on{color:var(--ac)}
-#full{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;transform:translateY(105%);transition:transform .28s;z-index:10;padding-top:calc(env(safe-area-inset-top) + var(--topgap));overflow:hidden}
+#full{position:fixed;left:0;right:0;top:0;height:var(--apph,100dvh);background:var(--bg);display:flex;flex-direction:column;transform:translateY(105%);transition:transform .28s;z-index:10;padding-top:calc(env(safe-area-inset-top) + var(--topgap));overflow:hidden}
 #full.open{transform:none}
 #fbg{position:absolute;inset:-60px;background:center/cover no-repeat;filter:blur(55px) saturate(1.5);opacity:.5;transform:scale(1.25);z-index:0}
 #full>*:not(#fbg){position:relative;z-index:1}
@@ -161,7 +161,7 @@ let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add
 /* ---------- 保存データ ---------- */
 const LS='podcast.v1';
 let db={};try{db=JSON.parse(localStorage.getItem(LS))||{}}catch(e){}
-db=Object.assign({subs:[],prog:{},last:{},speed:1,order:{},gap:16,back:10,fwd:30},db);
+db=Object.assign({subs:[],prog:{},last:{},speed:1,order:{},gap:16,bot:0,back:10,fwd:30},db);
 function save(){try{localStorage.setItem(LS,JSON.stringify(db))}catch(e){}}
 
 /* ---------- エピソードのキャッシュ(IndexedDB) ---------- */
@@ -356,7 +356,7 @@ function resumeTarget(items){
 function rSettings(){
   $('#ttl').textContent='設定';
   const padOn=applyGap();
-  $('#main').innerHTML=`${padOn?`<h2>画面の上のあき</h2><div class="m">ホーム画面アプリで上の端がぼやけるときに調整します（pt）。</div><input type="number" id="gap" min="0" max="60" step="1" value="${db.gap}">`:''}
+  $('#main').innerHTML=`${padOn?`<h2>画面の上のあき</h2><div class="m">ホーム画面アプリで上の端がぼやけるときに調整します（pt）。</div><input type="number" id="gap" min="0" max="60" step="1" value="${db.gap}"><h2>画面の下の調整</h2><div class="m">下に空きがあるときは＋、はみ出るときは−にします（pt）。</div><input type="number" id="bot" min="-100" max="150" step="1" value="${db.bot}">`:''}
 <h2>進む・戻るの秒数</h2>
 <div class="m">再生画面のボタンと、車・ロック画面・Apple Watchの「次・前」ボタンに使います。</div>
 <div class="bar"><span>戻る</span><input type="number" id="sb" min="1" max="300" value="${db.back}" style="width:80px"><span>進む</span><input type="number" id="sf" min="1" max="300" value="${db.fwd}" style="width:80px"><span>秒</span></div>
@@ -368,13 +368,24 @@ function rSettings(){
   $('#sb').onchange=e=>{db.back=clamp(e.target.value);e.target.value=db.back;save();applySkip()};
   $('#sf').onchange=e=>{db.fwd=clamp(e.target.value);e.target.value=db.fwd;save();applySkip()};
   const g=$('#gap');if(g)g.oninput=()=>{db.gap=Math.max(0,Math.min(60,+g.value||0));save();applyGap()};
+  const bt=$('#bot');if(bt)bt.oninput=()=>{db.bot=Math.max(-100,Math.min(150,+bt.value||0));save();applyGap()};
 }
 function applyGap(){
   const sa=!!navigator.standalone||matchMedia('(display-mode: standalone)').matches;
-  const pad=Math.min(screen.width,screen.height)>=700;
-  document.documentElement.style.setProperty('--topgap',(sa&&pad?db.gap:0)+'px');
-  return sa&&pad;
+  const root=document.documentElement.style;
+  root.setProperty('--topgap',(sa?db.gap:0)+'px');
+  let h='';
+  if(sa){
+    const phone=Math.min(screen.width,screen.height)<700;
+    const land=innerWidth>innerHeight;
+    const sh=land?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height);
+    const base=phone?Math.max(innerHeight,sh):innerHeight;
+    if(phone||db.bot)h=(base+db.bot)+'px';
+  }
+  if(h)root.setProperty('--apph',h);else root.removeProperty('--apph');
+  return sa;
 }
+['resize','orientationchange','pageshow'].forEach(n=>window.addEventListener(n,()=>setTimeout(applyGap,50)));
 
 /* ---------- 画面内のクリック ---------- */
 $('#main').addEventListener('click',async ev=>{
@@ -390,7 +401,7 @@ $('#main').addEventListener('click',async ev=>{
   else if(a==='refresh'){const f=subOf(view.feed);toast('更新中…');const ok=await load(f,()=>{rShow()},false);if(ok)toast('更新しました')}
   else if(a==='unsub'){if(confirm('この番組の登録を解除しますか？（再生の記録は残ります）')){db.subs=db.subs.filter(s=>s.feedUrl!==view.feed);save();go('home')}}
   else if(a==='exp'){const t=JSON.stringify(db);$('#bk').value=t;try{await navigator.clipboard.writeText(t);toast('コピーしました')}catch(e){$('#bk').select();toast('選択しました。コピーしてください')}}
-  else if(a==='imp'){try{const o=JSON.parse($('#bk').value);if(!o||!Array.isArray(o.subs))throw 0;if(!confirm('いまのデータを置き換えて復元します。よろしいですか？'))return;db=Object.assign({subs:[],prog:{},last:{},speed:1,order:{},gap:16,back:10,fwd:30},o);save();setSpeed(db.speed);applySkip();toast('復元しました');go('home')}catch(e){toast('復元できませんでした。内容を確認してください')}}
+  else if(a==='imp'){try{const o=JSON.parse($('#bk').value);if(!o||!Array.isArray(o.subs))throw 0;if(!confirm('いまのデータを置き換えて復元します。よろしいですか？'))return;db=Object.assign({subs:[],prog:{},last:{},speed:1,order:{},gap:16,bot:0,back:10,fwd:30},o);save();setSpeed(db.speed);applySkip();toast('復元しました');go('home')}catch(e){toast('復元できませんでした。内容を確認してください')}}
 });
 $('#back').onclick=()=>go('home');
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.v));
